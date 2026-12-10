@@ -1,8 +1,5 @@
 #!/bin/bash
-config="$(mktemp)"
-trap 'rm -f "$config"' EXIT
-printf '%s\n' '{"nextcloud_version":"35.0.0","php_version":"8.4","release":"bookworm"}' > "$config"
-export NCPCFG="$config"
+export NCPCFG="$(dirname "$0")/ncp.cfg"
 
 # shellcheck source=./library.sh
 . "$(dirname "$0")/library.sh"
