@@ -6,7 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Test the fix
         run: bash etc/library-update-version.test
       - name: Confirm the test detects the original bug
