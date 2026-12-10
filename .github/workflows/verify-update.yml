@@ -6,10 +6,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 4
+          fetch-depth: 0
       - name: Test the fix
         run: bash etc/library-update-version.test
       - name: Confirm the test detects the original bug
         run: |
-          git show HEAD~3:etc/library.sh > etc/library.sh
+          git show 3a82be939acb43d5e9972263965fdd0bca8f6289:etc/library.sh > etc/library.sh
           if bash etc/library-update-version.test; then exit 1; fi
