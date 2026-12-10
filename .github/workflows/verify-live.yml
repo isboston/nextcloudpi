@@ -1,0 +1,39 @@
+name: Verify on NextcloudPi
+on:
+  push:
+    branches: [verify/live-2171]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Incus
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y incus
+          sudo incus admin init --auto
+      - name: Start published NextcloudPi
+        run: |
+          curl -fL --retry 3 -o /tmp/ncp.tar.gz https://github.com/nextcloud/nextcloudpi/releases/download/v1.57.1/NextcloudPi_LXD_x86_v1.57.1.tar.gz
+          sudo incus image import /tmp/ncp.tar.gz --alias nextcloudpi
+          sudo incus launch nextcloudpi ncp-test
+          sleep 20
+          sudo incus exec ncp-test -- bash -c 'test -f /usr/local/etc/library.sh && test -f /var/www/nextcloud/occ && php /var/www/nextcloud/occ -V'
+      - name: Compare version selection on the running instance
+        run: |
+          sudo incus file push etc/library.sh ncp-test/tmp/library-fixed.sh
+          sudo incus exec ncp-test -- bash -c '
+            set -e
+            . /usr/local/etc/library.sh
+            before="$(determine_nc_update_version 30.0.17 35.0.0 || true)"
+            . /tmp/library-fixed.sh
+            after="$(determine_nc_update_version 30.0.17 35.0.0)"
+            printf "Before: <%s>
+After: <%s>
+" "$before" "$after"
+            test -z "$before"
+            test "$after" = 31.0.14
+          '
