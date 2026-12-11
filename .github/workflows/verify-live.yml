@@ -23,10 +23,15 @@ jobs:
           sudo incus exec ncp-test -- bash -c 'systemctl restart redis-server mariadb || true; for i in {1..18}; do if su -s /bin/sh www-data -c "cd /var/www/nextcloud && php occ status"; then exit 0; fi; sleep 5; done; systemctl --no-pager --failed; journalctl --no-pager -u redis-server -u mariadb -n 100; exit 1'
       - name: Compare version selection on the running instance
         run: |
+          curl -fsSL 'https://api.github.com/repos/nextcloud/server/releases?per_page=100&page=1' -o /tmp/releases1.json
+          curl -fsSL 'https://api.github.com/repos/nextcloud/server/releases?per_page=100&page=2' -o /tmp/releases2.json
+          sudo incus file push /tmp/releases1.json ncp-test/tmp/releases1.json
+          sudo incus file push /tmp/releases2.json ncp-test/tmp/releases2.json
           sudo incus file push etc/library.sh ncp-test/tmp/library-fixed.sh
           sudo incus exec ncp-test -- bash -c '
             set -e
             . /usr/local/etc/library.sh
+            curl() { case "$*" in *"page=2"*) cat /tmp/releases2.json ;; *) cat /tmp/releases1.json ;; esac; }
             before="$(determine_nc_update_version 30.0.17 35.0.0 || true)"
             . /tmp/library-fixed.sh
             after="$(determine_nc_update_version 30.0.17 35.0.0)"
