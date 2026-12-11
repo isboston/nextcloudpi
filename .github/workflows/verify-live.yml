@@ -31,9 +31,7 @@ jobs:
             before="$(determine_nc_update_version 30.0.17 35.0.0 || true)"
             . /tmp/library-fixed.sh
             after="$(determine_nc_update_version 30.0.17 35.0.0)"
-            printf "Before: <%s>
-After: <%s>
-" "$before" "$after"
+            echo "Before: $before"; echo "After: $after"
             test -z "$before"
             test "$after" = 31.0.14
           '
