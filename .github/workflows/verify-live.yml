@@ -19,8 +19,8 @@ jobs:
         run: |
           curl -fL --retry 3 -o /tmp/ncp.tar.gz https://github.com/nextcloud/nextcloudpi/releases/download/v1.57.1/NextcloudPi_LXD_x86_v1.57.1.tar.gz
           sudo incus image import /tmp/ncp.tar.gz --alias nextcloudpi
-          sudo incus launch nextcloudpi ncp-test
-          sudo incus exec ncp-test -- bash -c 'for i in {1..36}; do if su -s /bin/sh www-data -c "cd /var/www/nextcloud && php occ status"; then exit 0; fi; sleep 5; done; systemctl --no-pager --failed; exit 1'
+          sudo incus launch nextcloudpi ncp-test -c security.nesting=true
+          sudo incus exec ncp-test -- bash -c 'systemctl restart redis-server mariadb || true; for i in {1..18}; do if su -s /bin/sh www-data -c "cd /var/www/nextcloud && php occ status"; then exit 0; fi; sleep 5; done; systemctl --no-pager --failed; journalctl --no-pager -u redis-server -u mariadb -n 100; exit 1'
       - name: Compare version selection on the running instance
         run: |
           sudo incus file push etc/library.sh ncp-test/tmp/library-fixed.sh
