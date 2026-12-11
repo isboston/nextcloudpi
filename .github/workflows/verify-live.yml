@@ -20,8 +20,7 @@ jobs:
           curl -fL --retry 3 -o /tmp/ncp.tar.gz https://github.com/nextcloud/nextcloudpi/releases/download/v1.57.1/NextcloudPi_LXD_x86_v1.57.1.tar.gz
           sudo incus image import /tmp/ncp.tar.gz --alias nextcloudpi
           sudo incus launch nextcloudpi ncp-test
-          sleep 20
-          sudo incus exec ncp-test -- bash -c 'test -f /usr/local/etc/library.sh && test -f /var/www/nextcloud/occ && php /var/www/nextcloud/occ -V'
+          sudo incus exec ncp-test -- bash -c 'for i in {1..36}; do if su -s /bin/sh www-data -c "cd /var/www/nextcloud && php occ status"; then exit 0; fi; sleep 5; done; systemctl --no-pager --failed; exit 1'
       - name: Compare version selection on the running instance
         run: |
           sudo incus file push etc/library.sh ncp-test/tmp/library-fixed.sh
