@@ -1,0 +1,56 @@
+name: Check MOTD timeout
+on:
+  push:
+    branches: ['ci/2173-*']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 5
+          persist-credentials: false
+      - name: Compare a stalled clone before and after the change
+        run: |
+          bash -n bin/ncp-check-version
+          git show HEAD~2:bin/ncp-check-version > /tmp/old-version
+          mkdir -p /tmp/fakegit
+          cat >/tmp/fakegit/git <<'SH'
+          #!/bin/bash
+          case "$1" in
+            clone) echo started > /tmp/did-clone; sleep 60 ;;
+            *) exit 1 ;;
+          esac
+          SH
+          chmod +x /tmp/fakegit/git
+          export PATH="/tmp/fakegit:$PATH"
+          timeout -k 1 8 bash /tmp/old-version || test $? = 124
+          test -f /tmp/did-clone
+          rm /tmp/did-clone
+          SECONDS=0
+          timeout -k 1 9 bash bin/ncp-check-version
+          echo "Stalled clone returned after $SECONDS seconds"
+          test -f /tmp/did-clone
+          test "$SECONDS" -lt 9
+          test "$SECONDS" -ge 4
+          test -z "$(find /tmp -maxdepth 1 -name 'ncp-check.*')"
+      - name: Exercise a real clone against a local tagged repository in an isolated filesystem
+        run: |
+          git init -b master /tmp/versions
+          git -C /tmp/versions -c user.name=test -c user.email=test@example.invalid commit --allow-empty -m fixture
+          git -C /tmp/versions tag v1.2.3
+          git -C /tmp/versions branch docker-stable
+          sudo unshare -m bash -eu <<'SH'
+          mount --make-rprivate /
+          mount -t tmpfs tmpfs /run
+          mount -t tmpfs tmpfs /usr/local/etc
+          echo 'find_app_param(){ echo no; }' > /usr/local/etc/library.sh
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.file:///tmp/versions.insteadOf GIT_CONFIG_VALUE_0=https://github.com/nextcloud/nextcloudpi.git
+          git config --global --add safe.directory /tmp/versions
+          bash bin/ncp-check-version
+          grep -Fx v1.2.3 /var/run/.ncp-latest-version
+          PATH="/tmp/fakegit:$PATH" bash bin/ncp-check-version
+          grep -Fx v1.2.3 /var/run/.ncp-latest-version
+          SH
