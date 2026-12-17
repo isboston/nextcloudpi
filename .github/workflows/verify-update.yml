@@ -9,7 +9,21 @@ jobs:
           fetch-depth: 0
       - name: Test the fix
         run: bash etc/library-update-version.test
-      - name: Confirm the test detects the original bug
+      - name: Validate syntax and check the last allowed page
         run: |
-          git show 3a82be939acb43d5e9972263965fdd0bca8f6289:etc/library.sh > etc/library.sh
-          if bash etc/library-update-version.test; then exit 1; fi
+          bash -n etc/library.sh
+          bash -n etc/library-update-version.test
+          source etc/library.sh
+          curl() {
+            if [[ "$*" == *'&page=20' ]]; then
+              echo '[{"tag_name":"v30.0.18"}]'
+            else
+              echo '[{"tag_name":"v31.0.14"}]'
+            fi
+          }
+          [[ "$(determine_nc_update_version 30.0.17 35.0.0)" == 30.0.18 ]]
+      - name: Check that the previous loop fails the new test
+        run: |
+          git show 750c8ca502c2920e5dfdcfe06990ae7eeed9bdf5:etc/library.sh > etc/library.sh
+          if bash etc/library-update-version.test 2>err; then exit 1; fi
+          grep -F 'Expected the search to stop before page 21' err
